@@ -15,13 +15,13 @@ from lib.maxxvit_4out import (
 
 def load_pretrained_weights(img_size, model_scale):
     """Create MaxViT-small and optionally load an external pretrained checkpoint."""
-    if model_scale != "small" or img_size not in (224, 256):
-        raise ValueError("the release supports MaxViT-small at 224 or 256")
+    if model_scale != "small":
+        raise ValueError("the release supports MaxViT-small only")
     if img_size == 224:
-        backbone = maxvit_rmlp_small_rw_224_4out()
+        backbone = maxvit_rmlp_small_rw_224_4out(img_size=img_size)
         filename = "maxvit_rmlp_small_rw_224_sw-6ef0ae4f.pth"
     else:
-        backbone = maxxvit_rmlp_small_rw_256_4out()
+        backbone = maxxvit_rmlp_small_rw_256_4out(img_size=img_size)
         filename = "maxxvit_rmlp_small_rw_256_sw-37e217ff.pth"
     default_path = os.path.join("./pretrained_pth/maxvit", filename)
     path = os.environ.get("MERIT_PRETRAINED", default_path)
