@@ -101,7 +101,7 @@ def main():
     parser.add_argument("--output-dir", default="./model_pth/ACDC")
     parser.add_argument("--img-size", type=int, choices=(224, 256), default=224)
     parser.add_argument("--batch-size", type=int, default=12)
-    parser.add_argument("--max-epochs", type=int, default=400)
+    parser.add_argument("--max-epochs", type=int, default=300)
     parser.add_argument("--lr", type=float, default=0.00045)
     parser.add_argument("--weight-decay", type=float, default=0.001)
     parser.add_argument("--no-decay-norm-bias", action="store_true")
