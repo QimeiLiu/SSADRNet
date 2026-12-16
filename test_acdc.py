@@ -83,7 +83,8 @@ def main():
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--volume-dir", default="./data/ACDC/test")
     parser.add_argument("--list-dir", default="./data/ACDC/lists_ACDC")
-    parser.add_argument("--img-size", type=int, choices=(224, 256), default=224)
+    parser.add_argument("--img-size", type=int, default=224,
+                        help="input image size (default: 224)")
     parser.add_argument("--eval-bs", type=int, default=8)
     parser.add_argument("--csv", default="")
     parser.add_argument("--largest-component", action="store_true")
