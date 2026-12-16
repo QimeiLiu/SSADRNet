@@ -1,4 +1,4 @@
-"""Base MaxViT-CASCADE model used by the release."""
+"""Base MaxxViT-CASCADE model used by the release."""
 
 import os
 
@@ -8,21 +8,16 @@ import torch.nn.functional as F
 
 from lib.decoders import CASCADE_Add
 from lib.maxxvit_4out import (
-    maxvit_rmlp_small_rw_224 as maxvit_rmlp_small_rw_224_4out,
-    maxxvit_rmlp_small_rw_256 as maxxvit_rmlp_small_rw_256_4out,
+    maxxvit_rmlp_small_rw_256 as maxxvit_rmlp_small_rw,
 )
 
 
 def load_pretrained_weights(img_size, model_scale):
-    """Create MaxViT-small and optionally load an external pretrained checkpoint."""
+    """Create MaxxViT-small and optionally load an external pretrained checkpoint."""
     if model_scale != "small":
-        raise ValueError("the release supports MaxViT-small only")
-    if img_size == 224:
-        backbone = maxvit_rmlp_small_rw_224_4out(img_size=img_size)
-        filename = "maxvit_rmlp_small_rw_224_sw-6ef0ae4f.pth"
-    else:
-        backbone = maxxvit_rmlp_small_rw_256_4out(img_size=img_size)
-        filename = "maxxvit_rmlp_small_rw_256_sw-37e217ff.pth"
+        raise ValueError("the release supports MaxxViT-small only")
+    backbone = maxxvit_rmlp_small_rw(img_size=img_size)
+    filename = "maxxvit_rmlp_small_rw_256_sw-37e217ff.pth"
     default_path = os.path.join("./pretrained_pth/maxvit", filename)
     path = os.environ.get("MERIT_PRETRAINED", default_path)
     if os.path.isfile(path):
@@ -34,7 +29,7 @@ def load_pretrained_weights(img_size, model_scale):
     return backbone
 
 
-class MaxViT_CASCADE(nn.Module):
+class MaxxViT_CASCADE(nn.Module):
     def __init__(
             self, n_class=9, img_size=256, model_scale="small",
             decoder_aggregation="additive"):
