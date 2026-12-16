@@ -52,9 +52,9 @@ data/ACDC/train
 data/ACDC/valid
 ```
 
-### 3. Pretrained backbone (MaxViT, ImageNet-256)
+### 3. Pretrained backbone (MaxxViT, ImageNet-256)
 
-Download the pretrained MaxViT weights from
+Download the pretrained MaxxViT weights from
 [Google Drive](https://drive.google.com/drive/folders/1wuJ8zekQpPfmydqVhfO1LYSKxrik4Ukf?usp=share_link)
 and place the file `maxxvit_rmlp_small_rw_256_sw-37e217ff.pth` at:
 
@@ -110,5 +110,3 @@ We are very grateful for these excellent works
 [Polyp-PVT](https://github.com/DengPingFan/Polyp-PVT) and
 [TransUNet](https://github.com/Beckschen/TransUNet), which have provided the basis for
 our framework.
-
-
