@@ -1,4 +1,4 @@
-"""Single-backbone (MaxViT-small) + CASCADE decoder variants for the 224 Synapse study.
+"""Single-backbone (MaxxViT-small) + CASCADE decoder variants for the 224 Synapse study.
 
 Kept minimal on purpose: only the current working base ('base_msdec' = base + multi-scale
 conv decoder, the best single-backbone-224 model at 83.64 DICE). New single-change experiments
@@ -10,7 +10,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torchvision.ops import deform_conv2d
 
-from lib.networks import MaxViT_CASCADE
+from lib.networks import MaxxViT_CASCADE
 
 
 class DeformMSBlock(nn.Module):
@@ -29,10 +29,10 @@ class DeformMSBlock(nn.Module):
         self.kernels = kernels
         # DEPTHWISE deform conv (weight [ch,1,k,k]) -> lightweight; spatial adaptivity is the point,
         # not capacity. Offset predicted by a depthwise-separable conv (cheap), last layer zero-init
-        # so it starts UNdeformed. deform weight normal-init so fused != 0 and the gate can lift off.
+        # so it starts undeformed. deform weight normal-init so fused != 0 and the gate can lift off.
         self.off_dw = nn.ModuleList([nn.Conv2d(ch, ch, k, padding=k // 2, groups=ch, bias=False) for k in kernels])
         self.off_pw = nn.ModuleList([nn.Conv2d(ch, 2 * k * k, 1) for k in kernels])
-        self.weight = nn.ParameterList([nn.Parameter(torch.empty(ch, 1, k, k)) for k in kernels])
+        self.weight = nn.ParameterList([nn.Parameter(torch.empty(ch, 1, k)) for k in kernels])
         for w in self.weight:
             nn.init.kaiming_normal_(w, nonlinearity='relu')
         for pw in self.off_pw:                                  # start undeformed (offset == 0)
@@ -85,7 +85,7 @@ class Single224_CASCADE_MSDec_DMS(nn.Module):
 
 class DeformRefine(nn.Module):
     """Absorb AgileFormer's DAT-style deformable attention (cited, blocks_2d.DAttentionBaseline) as
-    a zero-init residual refinement on a MaxViT backbone-stage feature [B,C,H,W]. Spatial-adaptive
+    a zero-init residual refinement on a MaxxViT backbone-stage feature [B,C,H,W]. Spatial-adaptive
     sampling = the mechanism proven to lift small/irregular organs (pancreas). gate zero-init ->
     starts == identity (floor=base_msdec); applied at the ENCODER feature (where deformable works),
     not the decoder tail (where our earlier crude deform_conv failed)."""
@@ -107,7 +107,7 @@ class DeformRefine(nn.Module):
 
 class Single224_CASCADE_MSDec_DAT(nn.Module):
     """OUR base_msdec + absorbed AgileFormer deformable attention (DeformRefine) on backbone
-    stages f1,f2,f3 (28/14/7). zero-init -> starts == base_msdec (83.64). Single MaxViT bb, 224.
+    stages f1,f2,f3 (28/14/7). zero-init -> starts == base_msdec (83.64). Single MaxxViT bb, 224.
     Tests whether the proven deformable mechanism, applied to OUR encoder features, lifts us."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
@@ -144,10 +144,10 @@ class Single224_CASCADE_MSDec_DAT(nn.Module):
 
 
 class Single224_CASCADE_MSDec_DATin(nn.Module):
-    """DAT deformable attention injected INSIDE the MaxViT backbone (between stages), so the
+    """DAT deformable attention injected INSIDE the MaxxViT backbone (between stages), so the
     deformed features PROPAGATE through subsequent backbone stages (true spatial-adaptive feature
     EXTRACTION, vs base_msdec_dat which only refined the backbone OUTPUTS). Backbone trained
-    end-to-end (NOT frozen). zero-init gate -> starts == base_msdec. Single MaxViT bb, 224."""
+    end-to-end (NOT frozen). zero-init gate -> starts == base_msdec. Single MaxxViT bb, 224."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
         super().__init__()
@@ -232,8 +232,8 @@ class Single224_BigBB_MSDec(nn.Module):
         return p1, p2, p3, p4
 
 
-class Single224_MaxViT_GCASCADE(nn.Module):
-    """OUR single MaxViT-small backbone + G-CASCADE graph-convolution decoder (Rahman & Marculescu,
+class Single224_MaxxViT_GCASCADE(nn.Module):
+    """OUR single MaxxViT-small backbone + G-CASCADE graph-convolution decoder (Rahman & Marculescu,
     WACV 2024 — cited, integrated as a stronger-decoder single change vs our CASCADE/MSConvBlock).
     Graph conv (MRConv + dilated kNN) captures long-range context; reported +2.22 over CASCADE on
     single PVT. Single backbone, 224. p1-p4 -> our MUTATION loss, same as base_msdec."""
@@ -322,7 +322,7 @@ class MSConvBlockSK(nn.Module):
 
 
 class Single224_CASCADE_MSDec_SK(nn.Module):
-    """FIXED innovation-1: single MaxViT backbone + CASCADE decoder + SELECTIVE multi-scale conv
+    """FIXED innovation-1: single MaxxViT backbone + CASCADE decoder + SELECTIVE multi-scale conv
     refinement (MSConvBlockSK) on each of the 4 decoder outputs. No deformable (isolates innov-1).
     Single backbone."""
 
@@ -356,7 +356,7 @@ class Single224_CASCADE_MSDec_SK(nn.Module):
 class Single224_CASCADE_DATin_NoMS(nn.Module):
     """STANDALONE innovation-2: DAT deformable injection INSIDE the backbone (drm2/drm3 between
     stages, identical to Single224_CASCADE_MSDec_DATin) but WITHOUT the MSConvBlock decoder
-    refinement -> isolates the deformable contribution from innovation-1. Single MaxViT bb."""
+    refinement -> isolates the deformable contribution from innovation-1. Single MaxxViT bb."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
         super().__init__()
@@ -380,9 +380,9 @@ class Single224_CASCADE_DATin_NoMS(nn.Module):
         s = self.backbone.stem(x)
         s = self.backbone.stages[0](s); f0 = s
         s = self.backbone.stages[1](s); f1 = s
-        s = self.drm2(s)                                       # deform BEFORE stage2
+        s = self.drm2(s)
         s = self.backbone.stages[2](s); f2 = s
-        s = self.drm3(s)                                       # deform BEFORE stage3
+        s = self.drm3(s)
         s = self.backbone.stages[3](s); f3 = self.backbone.norm(s)
         d4, d3, d2, d1 = self.decoder(f3, [f2, f1, f0])
         p1 = F.interpolate(self.out_head1(d4), scale_factor=32, mode='bilinear', align_corners=False)
@@ -438,20 +438,6 @@ class Single224_CASCADE_DATin_SkipFusion(Single224_CASCADE_DATin_NoMS):
         self.decoder = CASCADE_Add_SkipFusion(channels=self.channels)
 
 
-class Single224_CASCADE_SKDec_DATin_SkipFusion(Single224_CASCADE_SKDec_DATin):
-    """Innovation 1 + 2 + 3: keep the A+B decoder path and add C as a zero-init side adapter.
-
-    This is deliberately more conservative than CASCADE_Add_SkipFusion: all original CASCADE_Add
-    module names are preserved, so a trained sk_datin checkpoint can be loaded with strict=False
-    and only the C adapters start from scratch.
-    """
-
-    def __init__(self, n_class=9, img_size=224, model_scale='small'):
-        super().__init__(n_class=n_class, img_size=img_size, model_scale=model_scale)
-        from lib.decoders import CASCADE_Add_SkipResidual
-        self.decoder = CASCADE_Add_SkipResidual(channels=self.channels)
-
-
 class Single224_CASCADE_SKDec_DATin_SkipFusionC1(Single224_CASCADE_SKDec_DATin):
     """Innovation 1 + 2 + 3 conservative variant: add C only on the highest-resolution skip."""
 
@@ -471,7 +457,7 @@ class Single224_CASCADE_SKDec_DATin_JointChannel(Single224_CASCADE_SKDec_DATin):
 
 
 class Single224_CASCADE_SKDec_DATin_JointChannelC1(Single224_CASCADE_SKDec_DATin):
-    """A+B+C with identity-initialized channel recalibration at the finest skip."""
+    """A+B+C with spatial AG and identity-initialized joint channel recalibration at the finest skip."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
         super().__init__(n_class=n_class, img_size=img_size, model_scale=model_scale)
@@ -480,7 +466,7 @@ class Single224_CASCADE_SKDec_DATin_JointChannelC1(Single224_CASCADE_SKDec_DATin
 
 
 class Single224_CASCADE_SKDec_DATin_JointChannelC23(Single224_CASCADE_SKDec_DATin):
-    """A+B+C with joint channel recalibration on semantic skips C2 and C3."""
+    """A+B+C with spatial AG and identity-initialized joint channel recalibration."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
         super().__init__(n_class=n_class, img_size=img_size, model_scale=model_scale)
@@ -488,7 +474,7 @@ class Single224_CASCADE_SKDec_DATin_JointChannelC23(Single224_CASCADE_SKDec_DATi
         self.decoder = CASCADE_Add_JointChannelC23(self.decoder, channels=self.channels)
 
 
-class Single224_CASCADE_JointChannelC23(MaxViT_CASCADE):
+class Single224_CASCADE_JointChannelC23(MaxxViT_CASCADE):
     """C only: final C23 skip fusion on the unchanged Base model."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
@@ -515,7 +501,7 @@ class Single224_CASCADE_DATin_JointChannelC23(Single224_CASCADE_DATin_NoMS):
         self.decoder = CASCADE_Add_JointChannelC23(self.decoder, channels=self.channels)
 
 
-class Single224_CASCADE_JointChannelC23Weak(MaxViT_CASCADE):
+class Single224_CASCADE_JointChannelC23Weak(MaxxViT_CASCADE):
     """Weaker C: C23 channel modulation bounded to +/-0.25."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
@@ -585,7 +571,7 @@ class Single224_CASCADE_DATin_ComplementaryC1(Single224_CASCADE_DATin_NoMS):
 
 class Single224_CASCADE_DATin_WeakSK_ComplementaryC1(
         Single224_CASCADE_DATin_ComplementaryC1):
-    """B+C path plus a bounded A side branch, without changing the B+C RNG stream."""
+    """B+C path plus a bounded A side branch, without changing the RNG stream."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small', a_scale=0.1):
         super().__init__(n_class=n_class, img_size=img_size, model_scale=model_scale)
@@ -655,7 +641,7 @@ class Single224_CASCADE_SKDec_ComplementaryC12(Single224_CASCADE_MSDec_SK):
             self.decoder, channels=self.channels)
 
 
-class Single224_CASCADE_SKDec_DATin_JointChannelC3(Single224_CASCADE_SKDec_DATin):
+class Single224_CASCADE_SKDec_DATin_ComplementaryC3(Single224_CASCADE_SKDec_DATin):
     """A+B+C with joint channel recalibration only on the deepest semantic skip."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
@@ -724,7 +710,7 @@ class Single224_CASCADE_SKDec_DATin_HybridC12(Single224_CASCADE_SKDec_DATin):
 
 
 class Single224_CASCADE_MSDec(nn.Module):
-    """OUR single MaxViT backbone + CASCADE decoder + multi-scale conv refinement (MSConvBlock)
+    """OUR single MaxxViT backbone + CASCADE decoder + multi-scale conv refinement (MSConvBlock)
     on each of the 4 decoder outputs. Single backbone, 224. Best single-backbone model = 83.64."""
 
     def __init__(self, n_class=9, img_size=224, model_scale='small'):
@@ -755,7 +741,7 @@ class Single224_CASCADE_MSDec(nn.Module):
 
 
 class Single224_DATin_MWSA(Single224_CASCADE_MSDec_DATin):
-    """FUSION (standard MaxViT, no DAT++ pretrain): deformable injection (DAT drm2/drm3, datin)
+    """FUSION (standard MaxxViT, no DAT++ pretrain): deformable injection (DAT drm2/drm3, datin)
     + dynamic multi-window attention (mwsa, replaces backbone attn) -> two ORTHOGONAL axes:
     deformable=content-adaptive sampling LOCATION, multi-window=content-adaptive receptive SCALE.
     + CASCADE + MSConvBlock + 4-map MUTATION. Our own fusion contribution."""
