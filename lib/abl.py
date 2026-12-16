@@ -29,8 +29,8 @@ def build_model(arch, n_class, img_size, model_scale="small"):
     """
     arch = arch.lower()
     if arch == "base":
-        from lib.networks import MaxViT_CASCADE
-        cls, kwargs = MaxViT_CASCADE, {}
+        from lib.networks import MaxxViT_CASCADE
+        cls, kwargs = MaxxViT_CASCADE, {}
     elif arch == "base_msdec_sk":
         from lib.networks_mwsa import Single224_CASCADE_MSDec_SK
         cls, kwargs = Single224_CASCADE_MSDec_SK, {}
