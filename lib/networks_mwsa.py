@@ -10,7 +10,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torchvision.ops import deform_conv2d
 
-from lib.networks import MaxxViT_CASCADE
+from lib.networks import channels_for_scale, load_pretrained_weights
 
 
 class DeformMSBlock(nn.Module):
@@ -60,7 +60,7 @@ class Single224_CASCADE_MSDec_DMS(nn.Module):
         from lib.decoders import CASCADE_Add
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         self.decoder = CASCADE_Add(channels=self.channels)
         self.ms = nn.ModuleList([MSConvBlock(c) for c in self.channels])
         self.dms = nn.ModuleList([DeformMSBlock(c) for c in self.channels])
@@ -116,12 +116,12 @@ class Single224_CASCADE_MSDec_DAT(nn.Module):
         from lib.decoders import CASCADE_Add
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         fm = img_size // 32                                    # 7 at 224
         # deformable refine on f2(14,384),f3(7,768); skip f0(56)/f1(28) = grid_sample too slow there
         self.dr1 = None
-        self.dr2 = DeformRefine(384, fm * 2, ksize=5)
-        self.dr3 = DeformRefine(768, fm * 1, ksize=3)
+        self.dr2 = DeformRefine(self.channels[1], fm * 2, ksize=5)
+        self.dr3 = DeformRefine(self.channels[0], fm * 1, ksize=3)
         self.decoder = CASCADE_Add(channels=self.channels)
         self.ms = nn.ModuleList([MSConvBlock(c) for c in self.channels])
         self.out_head1 = nn.Conv2d(self.channels[0], n_class, 1)
@@ -155,11 +155,11 @@ class Single224_CASCADE_MSDec_DATin(nn.Module):
         from lib.decoders import CASCADE_Add
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         fm = img_size // 32                                    # 7
         # inject between stage1->2 (28x28,192) and stage2->3 (14x14,384): influences stages 2,3
-        self.drm2 = DeformRefine(192, fm * 4, ksize=7)
-        self.drm3 = DeformRefine(384, fm * 2, ksize=5)
+        self.drm2 = DeformRefine(self.channels[2], fm * 4, ksize=7)
+        self.drm3 = DeformRefine(self.channels[1], fm * 2, ksize=5)
         self.decoder = CASCADE_Add(channels=self.channels)
         self.ms = nn.ModuleList([MSConvBlock(c) for c in self.channels])
         self.out_head1 = nn.Conv2d(self.channels[0], n_class, 1)
@@ -244,7 +244,7 @@ class Single224_MaxxViT_GCASCADE(nn.Module):
         from lib.gcascade_decoder import GCASCADE, GCASCADE_Cat
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         if skip_aggregation == 'concatenation':
             self.decoder = GCASCADE_Cat(channels=self.channels, img_size=img_size, k=11, padding=5,
                                         conv='mr', gcb_act='gelu', activation='relu')
@@ -332,7 +332,7 @@ class Single224_CASCADE_MSDec_SK(nn.Module):
         from lib.decoders import CASCADE_Add
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         self.decoder = CASCADE_Add(channels=self.channels)
         self.ms = nn.ModuleList([MSConvBlockSK(c) for c in self.channels])
         self.out_head1 = nn.Conv2d(self.channels[0], n_class, 1)
@@ -364,10 +364,10 @@ class Single224_CASCADE_DATin_NoMS(nn.Module):
         from lib.decoders import CASCADE_Add
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         fm = img_size // 32
-        self.drm2 = DeformRefine(192, fm * 4, ksize=7)
-        self.drm3 = DeformRefine(384, fm * 2, ksize=5)
+        self.drm2 = DeformRefine(self.channels[2], fm * 4, ksize=7)
+        self.drm3 = DeformRefine(self.channels[1], fm * 2, ksize=5)
         self.decoder = CASCADE_Add(channels=self.channels)
         self.out_head1 = nn.Conv2d(self.channels[0], n_class, 1)
         self.out_head2 = nn.Conv2d(self.channels[1], n_class, 1)
@@ -401,7 +401,7 @@ class Single224_CASCADE_SkipFusion(nn.Module):
         from lib.decoders import CASCADE_Add_SkipFusion
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         self.decoder = CASCADE_Add_SkipFusion(channels=self.channels)
         self.out_head1 = nn.Conv2d(self.channels[0], n_class, 1)
         self.out_head2 = nn.Conv2d(self.channels[1], n_class, 1)
@@ -719,7 +719,7 @@ class Single224_CASCADE_MSDec(nn.Module):
         from lib.decoders import CASCADE_Add
         self.conv = nn.Sequential(nn.Conv2d(1, 3, 1), nn.BatchNorm2d(3), nn.ReLU(inplace=True))
         self.backbone = load_pretrained_weights(img_size, model_scale)
-        self.channels = [768, 384, 192, 96] if model_scale == 'small' else [512, 256, 128, 64]
+        self.channels = channels_for_scale(model_scale)
         self.decoder = CASCADE_Add(channels=self.channels)
         self.ms = nn.ModuleList([MSConvBlock(c) for c in self.channels])
         self.out_head1 = nn.Conv2d(self.channels[0], n_class, 1)
