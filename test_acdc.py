@@ -84,13 +84,15 @@ def main():
     parser.add_argument("--volume-dir", default="./data/ACDC/test")
     parser.add_argument("--list-dir", default="./data/ACDC/lists_ACDC")
     parser.add_argument("--img-size", type=int, default=224,
-                        help="input image size (default: 224)")
+                        help="input image size (default: 224); must be a multiple of 32")
+    parser.add_argument("--model-scale", default="small", choices=("nano", "tiny", "small"),
+                        help="MaxxViT backbone scale; must match the trained checkpoint")
     parser.add_argument("--eval-bs", type=int, default=8)
     parser.add_argument("--csv", default="")
     parser.add_argument("--largest-component", action="store_true")
     args = parser.parse_args()
 
-    model = build_model(FULL_ARCH, 4, args.img_size, "small")
+    model = build_model(FULL_ARCH, 4, args.img_size, args.model_scale)
     model.load_state_dict(
         normalize_state(torch.load(args.checkpoint, map_location="cpu")),
         strict=True)
