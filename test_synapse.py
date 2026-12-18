@@ -110,6 +110,8 @@ def evaluate_checkpoint(
         model, ckpt, img_size, eval_bs=32, largest_component=False,
         min_component_size=0, volume_path='data/synapse/test_vol_h5_new'):
     state = torch.load(ckpt, map_location='cpu')
+    if isinstance(state, dict) and 'model' in state:
+        state = state['model']
     if state and all(k.startswith('module.') for k in state.keys()):
         state = {k[len('module.'):]: v for k, v in state.items()}
     model.load_state_dict(state, strict=True)
@@ -161,7 +163,9 @@ def main():
     parser.add_argument('--volume_path', default='data/synapse/test_vol_h5_new',
                         help='dir with test .npy.h5 volumes')
     parser.add_argument('--img_size', type=int, default=256,
-                        help='input image size (default: 256)')
+                        help='input image size (default: 256); must be a multiple of 32')
+    parser.add_argument('--model_scale', default='small', choices=('nano', 'tiny', 'small'),
+                        help='MaxxViT backbone scale; must match the trained checkpoint')
     parser.add_argument('--csv', default='', help='optional CSV output path')
     parser.add_argument('--eval_bs', type=int, default=32,
                         help='number of 2D slices per inference batch')
@@ -173,7 +177,7 @@ def main():
     if not ckpts:
         raise SystemExit('NO CKPT for glob: %s' % args.checkpoint)
 
-    model = build_model(FULL_ARCH, 9, args.img_size, 'small').cuda()
+    model = build_model(FULL_ARCH, 9, args.img_size, args.model_scale).cuda()
     rows = []
     for ckpt in ckpts:
         row = evaluate_checkpoint(
